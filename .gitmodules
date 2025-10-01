@@ -1,3 +1,0 @@
-[submodule "vendor/GNS"]
-	path = vendor/GNS
-	url = https://github.com/ThorsDev/GameNetworkingSockets.git
