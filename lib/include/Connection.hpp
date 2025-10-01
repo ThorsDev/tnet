@@ -6,6 +6,8 @@
 
 namespace tnet
 {
+	static void Connection_OnConnectionStatusChangedTrampoline(SteamNetConnectionStatusChangedCallback_t* info);
+
 	class Context;
 	class Connection : public RefCounted
 	{
@@ -24,18 +26,23 @@ namespace tnet
 		bool IsValid() const { return m_Connection != k_HSteamNetConnection_Invalid; }
 		HSteamNetConnection GetHandle() const { return m_Connection; }
 
-	public:
+	protected:
+		friend void Connection_OnConnectionStatusChangedTrampoline(SteamNetConnectionStatusChangedCallback_t* info);
 		void OnConnectionStatusChanged(SteamNetConnectionStatusChangedCallback_t* info);
 
 	public:
-		void Send(const void* data, uint32_t size);
-		virtual void Recv(const ConstBuffer& buffer);
+
+		bool Send(ConstBuffer data, bool reliable = true);
+		bool Send(const Buffer& data, bool reliable = true);
+		void Recv(const ConstBuffer& buffer);
+
+		void ProcessOutput();
+		virtual uint32_t ProcessInput(const ConstBuffer& data);
 		
 	protected:
 		void ObtainRemoteAddress();
 
 	protected:
-		virtual uint32_t ProcessData(const ConstBuffer& buffer) { return 0; }
 		virtual void OnConnect() {}
 		virtual void OnDisconnect() {}
 		virtual void OnConnectionFailure() {}
@@ -48,6 +55,10 @@ namespace tnet
 
 		std::string m_Host;
 		uint16_t m_Port;
+
+		std::vector<uint8_t> m_RecvBuffer;
+		std::vector<uint8_t> m_SendBuffer;
+		std::vector<uint8_t> m_UnreliableSendBuffer;
 	};
 
 	using ConnPtr = RefPtr<Connection>;

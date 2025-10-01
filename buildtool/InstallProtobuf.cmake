@@ -22,7 +22,10 @@ ExternalProject_Add(protobuf
 		-Dprotobuf_MSVC_STATIC_RUNTIME=ON
 )
 
-set(abseil_LIBRARIES ${INSTALL_PREFIX}/lib/abseil_dll.lib)
+set(abseil_LIBRARIES 
+	"${INSTALL_PREFIX}/lib/abseil_dll.lib"
+	"${INSTALL_PREFIX}/lib/absl_flags_internal.lib"
+	)
 set(Protobuf_SOURCE_DIR ${CMAKE_BINARY_DIR}/_deps/protobuf-src)
 
 set(Protobuf_MODULE_PATH ${INSTALL_PREFIX}/cmake)

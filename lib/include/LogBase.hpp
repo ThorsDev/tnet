@@ -41,7 +41,11 @@ namespace tnet
 }
 
 #define TNET_LOG_TRACE(tag, fmt, ...) tnet::LogBase::Log(tnet::ELogLevel::Trace, tag, fmt, ##__VA_ARGS__)
+#ifdef _DEBUG
 #define TNET_LOG_DEBUG(tag, fmt, ...) tnet::LogBase::Log(tnet::ELogLevel::Debug, tag, fmt, ##__VA_ARGS__)
+#else
+#define TNET_LOG_DEBUG(tag, fmt, ...)
+#endif
 #define TNET_LOG_INFO(tag, fmt, ...)  tnet::LogBase::Log(tnet::ELogLevel::Info,  tag, fmt, ##__VA_ARGS__)
 #define TNET_LOG_WARN(tag, fmt, ...)  tnet::LogBase::Log(tnet::ELogLevel::Warn,  tag, fmt, ##__VA_ARGS__)
 #define TNET_LOG_ERROR(tag, fmt, ...) tnet::LogBase::Log(tnet::ELogLevel::Error, tag, fmt, ##__VA_ARGS__)

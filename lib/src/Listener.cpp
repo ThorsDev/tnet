@@ -4,13 +4,26 @@
 
 namespace tnet
 {
-	Listener::Listener(RefPtr<Context> context, ListenerType type)
-		: m_Type(type), m_Context(context)
+	static RefPtr<Context> s_Context = nullptr;
+
+	static void Listener_OnConnectionStatusChangedTrampoline(SteamNetConnectionStatusChangedCallback_t* info)
 	{
+		RefPtr<Listener> listener = s_Context->GetListener(info->m_info.m_hListenSocket);
+		if (!listener)
+			return;
+
+		listener->OnConnectionStatusChanged(info);
+	}
+
+	Listener::Listener(RefPtr<Context> context, ListenerType type, ConnFactory factory)
+		: m_Type(type), m_Context(context), m_ConnectionFactory(factory)
+	{
+		s_Context = context;
 	}
 
 	Listener::~Listener()
 	{
+		Close();
 	}
 
 	bool Listener::Open(const std::string& host, uint16_t port)
@@ -35,20 +48,17 @@ namespace tnet
 
 	void Listener::Close()
 	{
+		m_Context->UnregisterListener(this);
+
 		m_Context->GetInternal()->CloseListenSocket(m_Socket);
 		m_Socket = k_HSteamListenSocket_Invalid;
+
 	}
 
 	bool Listener::Open_Impl(const SteamNetworkingIPAddr& localAddr)
 	{
-		RefPtr<Listener> self = RefPtr<Listener>(this);
-		auto statusChangeFn = [&self](SteamNetConnectionStatusChangedCallback_t* info)
-		{
-			self->ConnectionStatusChanged(info);
-		};
-
 		SteamNetworkingConfigValue_t options;
-		options.SetPtr(k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged, (void*)&statusChangeFn);
+		options.SetPtr(k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged, (void*)Listener_OnConnectionStatusChangedTrampoline);
 
 		switch (m_Type)
 		{
@@ -62,11 +72,15 @@ namespace tnet
 				return false;
 		}
 
+		if (m_Socket != k_HSteamListenSocket_Invalid) {
+			m_Context->RegisterListener(this);
+			return true;
+		}
 
-		return m_Socket != k_HSteamListenSocket_Invalid;
+		return false;
 	}
 
-	void Listener::ConnectionStatusChanged(SteamNetConnectionStatusChangedCallback_t* status)
+	void Listener::OnConnectionStatusChanged(SteamNetConnectionStatusChangedCallback_t* status)
 	{
 		switch (status->m_info.m_eState)
 		{
@@ -76,13 +90,21 @@ namespace tnet
 			case k_ESteamNetworkingConnectionState_ClosedByPeer:
 			case k_ESteamNetworkingConnectionState_ProblemDetectedLocally:
 			{
+				TNET_LOG_DEBUG("Listener", "Connection closed: {} -> {}", (int)status->m_eOldState, (int)status->m_info.m_eState);
+
 				RefPtr<Connection> conn = m_Context->GetConnection(status->m_hConn);
 				if (conn) {
 					conn->Disconnect();
 				}
+				else {
+					m_Context->GetInternal()->CloseConnection(status->m_hConn, 0, nullptr, false);
+				}
+
 			} break;
 			case k_ESteamNetworkingConnectionState_Connecting:
 			{
+				TNET_LOG_DEBUG("Listener", "Incoming connection...");
+
 				auto* internalContext = m_Context->GetInternal();
 				if (internalContext->AcceptConnection(status->m_hConn) != k_EResultOK)
 				{
@@ -98,9 +120,14 @@ namespace tnet
 					break;
 				}
 
-				RefPtr<Connection> conn = RefPtr<Connection>::Create(m_Context, status->m_hConn);
+				RefPtr<Connection> conn = m_ConnectionFactory(m_Context, status->m_hConn);
 				m_Context->RegisterConnection(conn);
 
+				TNET_LOG_DEBUG("Listener", "Accepted incoming connection, also should be registered to conns.");
+
+			} break;
+			case k_ESteamNetworkingConnectionState_Connected: {
+				TNET_LOG_DEBUG("Listener", "Connection established");
 			} break;
 		}
 	}

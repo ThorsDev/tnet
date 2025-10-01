@@ -1,9 +1,31 @@
 #include "Common.hpp"
 #include "Context.hpp"
 #include "Connection.hpp"
+#include "Listener.hpp"
 
 namespace tnet
 {
+	static void GNS_Log(ESteamNetworkingSocketsDebugOutputType nType, const char* pszMsg)
+	{
+		switch (nType)
+		{
+		case k_ESteamNetworkingSocketsDebugOutputType_Bug:
+		case k_ESteamNetworkingSocketsDebugOutputType_Error:
+			TNET_LOG_ERROR("GNS", "{}", pszMsg);
+			break;
+		case k_ESteamNetworkingSocketsDebugOutputType_Important:
+		case k_ESteamNetworkingSocketsDebugOutputType_Msg:
+			TNET_LOG_INFO("GNS", "{}", pszMsg);
+			break;
+		case k_ESteamNetworkingSocketsDebugOutputType_Warning:
+			TNET_LOG_WARN("GNS", "{}", pszMsg);
+			break;
+		case k_ESteamNetworkingSocketsDebugOutputType_Debug:
+			TNET_LOG_DEBUG("GNS", "{}", pszMsg);
+			break;
+		}
+	}
+
 	Context::Context(const ContextParameters& params)
 		: m_Parameters(params)
 	{
@@ -52,6 +74,8 @@ namespace tnet
 
 	RefPtr<Connection> Context::GetConnection(HSteamNetConnection handle)
 	{
+		std::scoped_lock lock(m_ConnMutex);
+
 		auto it = m_Connections.find(handle);
 		if (it != m_Connections.end())
 			return it->second;
@@ -59,28 +83,58 @@ namespace tnet
 		return nullptr;
 	}
 
-	void Context::RegisterListener(RefPtr<Connection> listener)
+	RefPtr<Listener> Context::GetListener(HSteamListenSocket handle)
 	{
-		if (!listener || !listener->IsValid())
+		auto it = m_Listeners.find(handle);
+		if (it != m_Listeners.end())
+			return it->second;
+
+		return nullptr;
+	}
+
+	void Context::RegisterListener(RefPtr<Listener> listener)
+	{
+		if (!listener || !listener->IsOpen())
 			return;
 
-		auto f = m_Listeners.find(listener->GetHandle());
+		auto f = m_Listeners.find(listener->GetInternal());
 		if (f != m_Listeners.end())
 			return;
 
-		m_Listeners[listener->GetHandle()] = listener;
+		m_Listeners[listener->GetInternal()] = listener;
 	}
 
-	void Context::UnregisterListener(RefPtr<Connection> listener)
+	void Context::UnregisterListener(RefPtr<Listener> listener)
 	{
-		if (!listener || !listener->IsValid())
-			return;
-
-		auto f = m_Listeners.find(listener->GetHandle());
+		auto f = m_Listeners.find(listener->GetInternal());
 		if (f == m_Listeners.end())
 			return;
 
 		m_Listeners.erase(f);
+	}
+
+	void Context::RegisterListenerConnection(RefPtr<Connection> listener)
+	{
+		if (!listener || !listener->IsValid())
+			return;
+
+		auto f = m_ListenerConnections.find(listener->GetHandle());
+		if (f != m_ListenerConnections.end())
+			return;
+
+		m_ListenerConnections[listener->GetHandle()] = listener;
+	}
+
+	void Context::UnregisterListenerConnection(RefPtr<Connection> listener)
+	{
+		if (!listener || !listener->IsValid())
+			return;
+
+		auto f = m_ListenerConnections.find(listener->GetHandle());
+		if (f == m_ListenerConnections.end())
+			return;
+
+		m_ListenerConnections.erase(f);
 	}
 
 	void Context::RegisterConnection(RefPtr<Connection> connection)
@@ -132,6 +186,17 @@ namespace tnet
 			}
 		}
 
+		ISteamNetworkingUtils* utils = SteamNetworkingUtils();
+		if (utils)
+		{
+			utils->SetDebugOutputFunction(k_ESteamNetworkingSocketsDebugOutputType_Msg, GNS_Log);
+		}
+		else
+		{
+			TNET_LOG_FATAL("Context", "SteamNetworkingUtils() returned null");
+			return;
+		}
+
 		m_IsValid = true;
 	}
 
@@ -147,8 +212,8 @@ namespace tnet
 		{
 			PollIncomingMessages();
 			m_Context->RunCallbacks();
-
-			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
 		}
 	}
 
@@ -157,7 +222,7 @@ namespace tnet
 		ISteamNetworkingMessage* pIncomingMsg = nullptr;
 		int nMessageCount = 0;
 
-		for (auto& [handle, conn] : m_Listeners)
+		for (auto& [handle, conn] : m_ListenerConnections)
 		{
 			nMessageCount = m_Context->ReceiveMessagesOnConnection(handle, &pIncomingMsg, 1);
 			if (nMessageCount == 0)

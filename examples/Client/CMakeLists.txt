@@ -8,3 +8,7 @@ target_link_libraries(Client
 
 	${GameNetworkingSockets_LIBRARIES}
 )
+
+target_include_directories(Client PUBLIC
+	${GameNetworkingSockets_INCLUDE_DIR}
+)

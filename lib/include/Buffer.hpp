@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string.h>
+#include <cassert>
 
 namespace tnet {
 
@@ -123,8 +124,37 @@ namespace tnet {
 			: m_Data(data), m_Size(size)
 		{}
 
+		ConstBuffer(const ConstBuffer& other)
+			: m_Data(other.m_Data), m_Size(other.m_Size)
+		{ }
+
 		const void* Data() const { return m_Data; }
 		size_t Size() const { return m_Size; }
+
+		ConstBuffer& operator+(size_t size)
+		{
+			assert(m_Size - size >= 0 && "Const buffer size overflow");
+
+			m_Data = (uint8_t*)m_Data + size;
+			m_Size -= size;
+			return *this;
+		}
+
+		ConstBuffer& operator+=(size_t size)
+		{
+			assert(m_Size - size >= 0 && "Const buffer size overflow");
+
+			m_Data = (uint8_t*)m_Data + size;
+			m_Size -= size;
+			return *this;
+		}
+
+		template<typename T>
+		const T* Cast() const
+		{
+			assert(m_Size >= sizeof(T) && "Const buffer cast size overflow");
+			return reinterpret_cast<const T*>(m_Data);
+		}
 
 	protected:
 		const void* m_Data = nullptr;

@@ -27,13 +27,17 @@
 # set(GameNetworkingSockets_INCLUDE_DIR ${INSTALL_PREFIX}/include/GameNetworkingSockets)
 # set(GameNetworkingSockets_LIBRARIES ${INSTALL_PREFIX}/lib/GameNetworkingSockets_s.lib)
 
-ExternalProject_Add(GNS
-  SOURCE_DIR ${TNET_VENDOR}/GNS
+ExternalProject_Add(ValveNetworkingSockets
+  SOURCE_DIR ${TNET_VENDOR}/ValveNetworkingSockets
   CMAKE_ARGS
     -DCMAKE_PREFIX_PATH=${INSTALL_PREFIX}        # lets CMake find config packages under this prefix
     -DCMAKE_INSTALL_PREFIX=${INSTALL_PREFIX}        # lets CMake find config packages under this prefix
     -DProtobuf_DIR=${Protobuf_DIR}          # explicit hint if needed
     -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
 	-Dabseil_LIBRARIES=${abseil_LIBRARIES}
+	-DCMAKE_CXX_STANDARD=17
   DEPENDS protobuf
 )
+
+set(GameNetworkingSockets_INCLUDE_DIR ${INSTALL_PREFIX}/include/GameNetworkingSockets)
+set(GameNetworkingSockets_LIBRARIES ${INSTALL_PREFIX}/lib/GameNetworkingSockets.lib)

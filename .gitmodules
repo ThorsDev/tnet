@@ -1,0 +1,3 @@
+[submodule "vendor/ValveNetworkingSockets"]
+	path = vendor/ValveNetworkingSockets
+	url = https://github.com/ThorsDev/GameNetworkingSockets.git

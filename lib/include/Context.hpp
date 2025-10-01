@@ -11,6 +11,8 @@ namespace tnet
 	};
 
 	class Connection;
+	class Listener;
+
 	class Context : public RefCounted
 	{
 	public:
@@ -27,10 +29,14 @@ namespace tnet
 		ISteamNetworkingSockets* GetInternal() const;
 
 		RefPtr<Connection> GetConnection(HSteamNetConnection handle);
+		RefPtr<Listener> GetListener(HSteamListenSocket handle);
 
 	public:
-		void RegisterListener(RefPtr<Connection> listener);
-		void UnregisterListener(RefPtr<Connection> listener);
+		void RegisterListener(RefPtr<Listener> listener);
+		void UnregisterListener(RefPtr<Listener> listener);
+
+		void RegisterListenerConnection(RefPtr<Connection> listener);
+		void UnregisterListenerConnection(RefPtr<Connection> listener);
 
 		void RegisterConnection(RefPtr<Connection> connection);
 		void UnregisterConnection(RefPtr<Connection> connection);
@@ -54,10 +60,15 @@ namespace tnet
 		HSteamNetPollGroup m_PollGroup = 0u;
 
 		std::unordered_map<HSteamNetConnection, RefPtr<Connection>> m_Connections;
-		std::unordered_map<HSteamNetConnection, RefPtr<Connection>> m_Listeners;
+		std::unordered_map<HSteamNetConnection, RefPtr<Connection>> m_ListenerConnections;
+
+		std::unordered_map<HSteamListenSocket, RefPtr<Listener>> m_Listeners;
 
 	private:
 		bool m_IsRunning = false;
 		bool m_IsValid = false;
+
+	private:
+		std::mutex m_ConnMutex;
 	};
 }
