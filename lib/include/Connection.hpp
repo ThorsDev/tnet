@@ -15,7 +15,8 @@ namespace tnet
 		Connection(RefPtr<Context> context, HSteamNetConnection connection);
 		virtual ~Connection();
 
-		bool ConnectTo(const std::string& host, uint16_t port);
+		bool ConnectToServer(const std::string& host, uint16_t port);
+		bool ConnectP2P(const std::string& identity, uint16_t port);
 		void Disconnect();
 
 		bool IsConnected();

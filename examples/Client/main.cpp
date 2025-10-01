@@ -158,7 +158,7 @@ int main()
 
 	tnet::RefPtr<Client> client = tnet::RefPtr<Client>::Create(context);
 
-	if (!client->ConnectTo("127.0.0.1", 27015))
+	if (!client->ConnectToServer("127.0.0.1", 27015))
 	{
 		std::cerr << "Failed to connect to server 127.0.0.1:27015\n";
 		return EXIT_FAILURE;

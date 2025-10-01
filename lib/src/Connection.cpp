@@ -32,7 +32,7 @@ namespace tnet
 		m_Context->UnregisterConnection(this);
 	}
 
-	bool Connection::ConnectTo(const std::string& host, uint16_t port)
+	bool Connection::ConnectToServer(const std::string& host, uint16_t port)
 	{
 		m_Host = host;
 		m_Port = port;
@@ -47,7 +47,27 @@ namespace tnet
 		options.SetPtr(k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged, (void*)Connection_OnConnectionStatusChangedTrampoline);
 
 		m_Connection = m_Context->GetInternal()->ConnectByIPAddress(address, 1, &options);
-		
+
+		if (IsValid())
+		{
+			m_Context->RegisterListenerConnection(this);
+			return true;
+		}
+
+		return false;
+	}
+
+	bool Connection::ConnectP2P(const std::string& stIdentity, uint16_t port)
+	{
+		SteamNetworkingIdentity identity;
+		identity.Clear();
+		identity.SetGenericString(stIdentity.c_str());
+
+		SteamNetworkingConfigValue_t options;
+		options.SetPtr(k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged, (void*)Connection_OnConnectionStatusChangedTrampoline);
+
+		m_Connection = m_Context->GetInternal()->ConnectP2P(identity, port, 1, &options);
+
 		if (IsValid())
 		{
 			m_Context->RegisterListenerConnection(this);
