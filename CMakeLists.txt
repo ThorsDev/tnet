@@ -14,6 +14,7 @@ set(CMAKE_MODULE_PATH
 include(Utils)
 
 option(BUILD_EXAMPLES "Build examples" ON)
+option(LOCAL_DEPENDENCIES "Local dependencies" OFF)
 
 if (MSVC)
     # Add the /Zc:__cplusplus flag to all targets globally
@@ -46,21 +47,21 @@ find_package(OpenSSL REQUIRED)
 set(TNET_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 set(TNET_VENDOR ${TNET_ROOT}/vendor CACHE STRING "Vendors")
 
-include(ExternalProject)
+if (NOT LOCAL_DEPENDENCIES)
+	include(ExternalProject)
 
-string(TOLOWER "${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}-${CMAKE_CXX_COMPILER_ID}-${CMAKE_CXX_COMPILER_VERSION}" DEPENDECIES_TRIPLET)
-set(INSTALL_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/.deps/${DEPENDECIES_TRIPLET}")
+	string(TOLOWER "${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}-${CMAKE_CXX_COMPILER_ID}-${CMAKE_CXX_COMPILER_VERSION}" DEPENDECIES_TRIPLET)
+	set(INSTALL_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/.deps/${DEPENDECIES_TRIPLET}")
 
-## PROTOBUF BEGIN
-include(InstallProtobuf)
-include_directories(${Protobuf_INCLUDE_DIR})
-## PROTOBUF END
+	## PROTOBUF BEGIN
+	include(InstallProtobuf)
+	include_directories(${Protobuf_INCLUDE_DIR})
+	## PROTOBUF END
 
-## PROTOBUF BEGIN
-include(InstallGameNetworkingSockets)
-## PROTOBUF END
-
-include(Dependencies.cmake)
+	## PROTOBUF BEGIN
+	include(InstallGameNetworkingSockets)
+	## PROTOBUF END
+endif()
 
 add_subdirectory(lib)
 if (BUILD_EXAMPLES)
